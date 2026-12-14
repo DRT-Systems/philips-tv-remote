@@ -71,17 +71,12 @@ class TvClient(@Volatile var ip: String) {
     }
 
     /**
-     * Turn Ambilight off via the direct JointSpace API. The config/power POSTs
-     * looked "ignored" in early testing, but that was before cleartext HTTP was
-     * enabled (no POST reached the TV then). With cleartext on, set the style
-     * config to OFF (exactly what the TV reports when off) and clear the power flag.
+     * Turn Ambilight off via the power endpoint. This set ignores styleName "OFF"
+     * on currentconfiguration (it falls back to the first lounge preset = red),
+     * so use ambilight/power {"power":"Off"} only — the standard off command.
      */
-    fun ambilightOff(): Boolean {
-        val ok = post("ambilight/currentconfiguration", "{\"styleName\":\"OFF\",\"isExpert\":false}")
-        Thread.sleep(150)
+    fun ambilightOff(): Boolean =
         post("ambilight/power", "{\"power\":\"Off\"}")
-        return ok
-    }
 
     fun ambilightStyle(style: String, menu: String) =
         post(
