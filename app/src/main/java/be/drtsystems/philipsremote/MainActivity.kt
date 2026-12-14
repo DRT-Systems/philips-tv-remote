@@ -160,13 +160,6 @@ fun RemoteApp(prefs: android.content.SharedPreferences, install: (File) -> Unit)
             }
 
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                ColourKey(Color(0xFFE23B3B), Modifier.weight(1f)) { act { it.key("RedColour") } }
-                ColourKey(Color(0xFF35B86A), Modifier.weight(1f)) { act { it.key("GreenColour") } }
-                ColourKey(Color(0xFFE8B23A), Modifier.weight(1f)) { act { it.key("YellowColour") } }
-                ColourKey(Color(0xFF3D7DFF), Modifier.weight(1f)) { act { it.key("BlueColour") } }
-            }
-
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     IconKey(Icons.Filled.VolumeUp, modifier = Modifier.fillMaxWidth()) { act { it.key("VolumeUp") } }
                     IconKey(Icons.Filled.VolumeOff, modifier = Modifier.fillMaxWidth()) { act { it.key("Mute") } }
