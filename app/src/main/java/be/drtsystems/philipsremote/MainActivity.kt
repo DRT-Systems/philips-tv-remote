@@ -297,7 +297,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun showSources() {
         val v = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(16), dp(8), dp(16), dp(8)) }
-        listOf("Netwerk" to 1, "USB" to 2, "HDMI 1" to 3, "Gameconsole" to 4, "HDMI 3" to 5).forEach { (n, s) ->
+        listOf("Netwerk" to 2, "USB" to 3, "HDMI 1" to 4, "Gameconsole" to 5, "HDMI 3" to 6).forEach { (n, s) ->
             v.addView(btn(n) { act("Src") { it.sourceMacro(s); true } }, lp(MATCH, dp(50), top = 6))
         }
         dialog("Bronnen", v)
