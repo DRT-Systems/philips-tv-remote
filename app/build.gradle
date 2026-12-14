@@ -11,8 +11,12 @@ android {
         applicationId "be.drtsystems.philipsremote"
         minSdk 26
         targetSdk 34
-        versionCode 1
-        versionName "1.0"
+        versionCode(((System.getenv("VERSION_CODE") ?: "1") as String).toInteger())
+        versionName "1." + (System.getenv("VERSION_CODE") ?: "0")
+    }
+
+    buildFeatures {
+        buildConfig true
     }
 
     buildTypes {

@@ -32,6 +32,8 @@ jobs:
           gradle-version: '8.9'
 
       - name: Build debug APK
+        env:
+          VERSION_CODE: ${{ github.run_number }}
         run: gradle assembleDebug --no-daemon --stacktrace
 
       - name: Rename APK
@@ -49,6 +51,6 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: latest
-          name: Latest build
+          name: Build ${{ github.run_number }}
           files: out/PhilipsRemote.apk
           fail_on_unmatched_files: true
