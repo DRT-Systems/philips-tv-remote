@@ -59,10 +59,16 @@ class TvClient(@Volatile var ip: String) {
         post("ambilight/power", "{\"power\":\"${if (on) "On" else "Off"}\"}")
 
     /**
-     * Turn Ambilight off. The documented power-off is ignored from a follow-style on
-     * this set, so use the Ambilight remote key, which toggles it off.
+     * Turn Ambilight off. The Ambilight key opens the style menu; "Uit" is its top
+     * entry, so open it and move up to the top, then confirm.
      */
-    fun ambilightOff(): Boolean = key("AmbilightOnOff")
+    fun ambilightOff(): Boolean {
+        key("AmbilightOnOff")                                  // open the style menu
+        Thread.sleep(900)
+        repeat(6) { key("CursorUp"); Thread.sleep(300) }       // highlight the top item: Uit
+        Thread.sleep(150)
+        return key("Confirm")
+    }
 
     fun ambilightStyle(style: String, menu: String) =
         post(
