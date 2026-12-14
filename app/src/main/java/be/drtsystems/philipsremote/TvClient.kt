@@ -71,12 +71,31 @@ class TvClient(@Volatile var ip: String) {
     }
 
     /**
-     * Turn Ambilight off. The power endpoint does nothing on this set, and
-     * styleName "OFF" without a menuSetting falls back to a red preset, so send
-     * the full off config: styleName OFF + menuSetting NONE.
+     * Turn Ambilight off via the on-screen menu. The API can't do it on this set
+     * (power endpoint is dead; styleName OFF always renders as a red lava preset).
+     * In the menu, Up/Down drive the style column directly and it opens on the
+     * current style, so step up to the top entry "Uit". Highlighting Uit switches
+     * Ambilight off live; Confirm commits it.
+     * Order: Uit(0) · Video(1) · Audio(2) · Lounge(3) · Vlag(4) · App(5)
      */
-    fun ambilightOff(): Boolean =
-        post("ambilight/currentconfiguration", "{\"styleName\":\"OFF\",\"isExpert\":false,\"menuSetting\":\"NONE\"}")
+    fun ambilightOff(): Boolean {
+        val style = ambilightStyleName()
+        if (style != null && style.equals("OFF", true)) return true
+        val idx = when {
+            style == null -> 1
+            style.equals("FOLLOW_VIDEO", true) -> 1
+            style.equals("FOLLOW_AUDIO", true) -> 2
+            style.contains("LOUNGE", true) || style.contains("COLOR", true) -> 3
+            style.contains("FLAG", true) -> 4
+            style.contains("APP", true) -> 5
+            else -> 1
+        }
+        key("AmbilightOnOff")                                   // open menu; highlight = current style
+        Thread.sleep(1600)
+        repeat(idx) { key("CursorUp"); Thread.sleep(600) }      // step up to Uit (top of the style column)
+        Thread.sleep(400)
+        return key("Confirm")                                  // commit Uit
+    }
 
     fun ambilightStyle(style: String, menu: String) =
         post(
