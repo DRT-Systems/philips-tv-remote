@@ -70,6 +70,13 @@ class TvClient(@Volatile var ip: String) {
             "{\"color\":{\"hue\":$h,\"saturation\":$s,\"brightness\":$b}}"
         )
 
+    /** Ensure Ambilight is on (leaving any follow-mode) before applying a lounge colour. */
+    fun loungeColour(h: Int, s: Int, b: Int): Boolean {
+        ambilightPower(true)
+        Thread.sleep(250)
+        return lounge(h, s, b)
+    }
+
     fun powerState(on: Boolean) =
         post("powerstate", "{\"powerstate\":\"${if (on) "On" else "Standby"}\"}")
 

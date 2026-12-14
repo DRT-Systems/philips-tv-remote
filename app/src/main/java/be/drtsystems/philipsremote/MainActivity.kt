@@ -337,7 +337,7 @@ fun AmbilightDialog(onClose: () -> Unit, run: ((TvClient) -> Boolean) -> Unit) {
                 cols.chunked(4).forEach { r ->
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                         r.forEach { (hsb, col) ->
-                            Surface(onClick = { run { c -> c.lounge(hsb.first, hsb.second, hsb.third) } }, shape = RoundedCornerShape(12.dp), color = col, modifier = Modifier.weight(1f).height(40.dp)) { Box {} }
+                            Surface(onClick = { run { c -> c.loungeColour(hsb.first, hsb.second, hsb.third) } }, shape = RoundedCornerShape(12.dp), color = col, modifier = Modifier.weight(1f).height(40.dp)) { Box {} }
                         }
                     }
                 }
