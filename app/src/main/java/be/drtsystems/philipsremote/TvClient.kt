@@ -1,0 +1,97 @@
+package be.drtsystems.philipsremote
+
+import java.net.DatagramPacket
+import java.net.DatagramSocket
+import java.net.HttpURLConnection
+import java.net.InetAddress
+import java.net.URL
+
+/**
+ * Talks to a Philips Saphi TV over the open JointSpace API (port 1925, API v6).
+ * All calls are fire-and-forget and must be run off the UI thread.
+ */
+class TvClient(@Volatile var ip: String) {
+
+    private fun base() = "http://$ip:1925/6/"
+
+    /** POST a JSON body to an API path. Returns true on a 2xx response. */
+    fun post(path: String, json: String): Boolean {
+        var conn: HttpURLConnection? = null
+        return try {
+            val url = URL(base() + path)
+            conn = (url.openConnection() as HttpURLConnection).apply {
+                connectTimeout = 2500
+                readTimeout = 2500
+                requestMethod = "POST"
+                doOutput = true
+                setRequestProperty("Content-Type", "application/json")
+            }
+            conn.outputStream.use { it.write(json.toByteArray(Charsets.UTF_8)) }
+            val code = conn.responseCode
+            code in 200..299
+        } catch (e: Exception) {
+            false
+        } finally {
+            conn?.disconnect()
+        }
+    }
+
+    fun key(k: String) = post("input/key", "{\"key\":\"$k\"}")
+
+    fun ambilightPower(on: Boolean) =
+        post("ambilight/power", "{\"power\":\"${if (on) "On" else "Off"}\"}")
+
+    fun ambilightStyle(style: String, menu: String) =
+        post(
+            "ambilight/currentconfiguration",
+            "{\"styleName\":\"$style\",\"isExpert\":false,\"menuSetting\":\"$menu\"}"
+        )
+
+    fun lounge(h: Int, s: Int, b: Int) =
+        post(
+            "ambilight/lounge",
+            "{\"color\":{\"hue\":$h,\"saturation\":$s,\"brightness\":$b}}"
+        )
+
+    fun powerState(on: Boolean) =
+        post("powerstate", "{\"powerstate\":\"${if (on) "On" else "Standby"}\"}")
+
+    fun volume(level: Int) =
+        post("audio/volume", "{\"muted\":false,\"current\":$level}")
+
+    /** Walk the on-screen Source menu: open it, reset to the far-left, step right, confirm. */
+    fun sourceMacro(steps: Int) {
+        key("Source")
+        Thread.sleep(1000)
+        repeat(10) { key("CursorLeft"); Thread.sleep(450) }
+        repeat(steps) { key("CursorRight"); Thread.sleep(450) }
+        key("Confirm")
+    }
+
+    /** Open Home (anchors on Netflix) and step right to the target app, then confirm. */
+    fun appMacro(rights: Int) {
+        key("Home")
+        Thread.sleep(1200)
+        repeat(rights) { key("CursorRight"); Thread.sleep(450) }
+        key("Confirm")
+    }
+
+    /** Wake-on-LAN magic packet to the broadcast address, port 9. */
+    fun wake(mac: String): Boolean {
+        return try {
+            val bytes = mac.split(":", "-").map { it.toInt(16).toByte() }
+            require(bytes.size == 6)
+            val packet = ByteArray(6 + 16 * 6)
+            for (i in 0 until 6) packet[i] = 0xFF.toByte()
+            for (i in 1..16) for (j in 0 until 6) packet[i * 6 + j] = bytes[j]
+            DatagramSocket().use { sock ->
+                sock.broadcast = true
+                val addr = InetAddress.getByName("255.255.255.255")
+                sock.send(DatagramPacket(packet, packet.size, addr, 9))
+            }
+            true
+        } catch (e: Exception) {
+            false
+        }
+    }
+}
