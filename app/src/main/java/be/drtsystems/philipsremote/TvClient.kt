@@ -71,12 +71,12 @@ class TvClient(@Volatile var ip: String) {
     }
 
     /**
-     * Turn Ambilight off via the power endpoint. This set ignores styleName "OFF"
-     * on currentconfiguration (it falls back to the first lounge preset = red),
-     * so use ambilight/power {"power":"Off"} only — the standard off command.
+     * Turn Ambilight off. The power endpoint does nothing on this set, and
+     * styleName "OFF" without a menuSetting falls back to a red preset, so send
+     * the full off config: styleName OFF + menuSetting NONE.
      */
     fun ambilightOff(): Boolean =
-        post("ambilight/power", "{\"power\":\"Off\"}")
+        post("ambilight/currentconfiguration", "{\"styleName\":\"OFF\",\"isExpert\":false,\"menuSetting\":\"NONE\"}")
 
     fun ambilightStyle(style: String, menu: String) =
         post(
