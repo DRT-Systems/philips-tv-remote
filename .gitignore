@@ -9,3 +9,6 @@
 .externalNativeBuild/
 .cxx/
 *.apk
+
+# signing keystore stays out of the repo (lives in GitHub secrets)
+*.jks

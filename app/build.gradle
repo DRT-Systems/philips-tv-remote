@@ -19,9 +19,29 @@ android {
         buildConfig true
     }
 
+    // Stable signing only when a keystore is provided via env (GitHub secrets).
+    // Without it, builds fall back to the default debug key.
+    def ksPath = System.getenv("KEYSTORE_FILE")
+    def hasKeystore = ksPath != null && file(ksPath).exists()
+
+    signingConfigs {
+        stable {
+            if (hasKeystore) {
+                storeFile file(ksPath)
+                storePassword System.getenv("KEYSTORE_PASSWORD")
+                keyAlias System.getenv("KEY_ALIAS")
+                keyPassword System.getenv("KEY_PASSWORD")
+            }
+        }
+    }
+
     buildTypes {
+        debug {
+            if (hasKeystore) signingConfig signingConfigs.stable
+        }
         release {
             minifyEnabled false
+            if (hasKeystore) signingConfig signingConfigs.stable
         }
     }
 
