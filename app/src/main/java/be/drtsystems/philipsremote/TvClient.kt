@@ -58,9 +58,42 @@ class TvClient(@Volatile var ip: String) {
     fun ambilightPower(on: Boolean) =
         post("ambilight/power", "{\"power\":\"${if (on) "On" else "Off"}\"}")
 
-    /** Turn Ambilight off by setting the OFF style directly. */
-    fun ambilightOff(): Boolean =
-        post("ambilight/currentconfiguration", "{\"styleName\":\"OFF\",\"isExpert\":false}")
+    /** Read the active Ambilight styleName (null if unreachable). */
+    fun ambilightStyleName(): String? {
+        var conn: HttpURLConnection? = null
+        return try {
+            conn = (URL(base() + "ambilight/currentconfiguration").openConnection() as HttpURLConnection).apply {
+                connectTimeout = 2000; readTimeout = 2000; requestMethod = "GET"
+            }
+            val txt = conn.inputStream.bufferedReader().use { it.readText() }
+            Regex("\"styleName\"\\s*:\\s*\"([^\"]+)\"").find(txt)?.groupValues?.get(1)
+        } catch (e: Exception) { null } finally { conn?.disconnect() }
+    }
+
+    /**
+     * Turn Ambilight off via the on-screen style menu. The config/power APIs are
+     * ignored on this set, so: read the current style, open the menu (it highlights
+     * the current style) and step up to the top entry "Uit".
+     * Menu order: Uit(0) · Video volgen(1) · Audio volgen(2) · Lounge Light(3) · Vlag volgen(4) · App volgen(5)
+     */
+    fun ambilightOff(): Boolean {
+        val style = ambilightStyleName()
+        val idx = when {
+            style == null -> 1
+            style.equals("OFF", true) -> return true
+            style.equals("FOLLOW_VIDEO", true) -> 1
+            style.equals("FOLLOW_AUDIO", true) -> 2
+            style.contains("LOUNGE", true) || style.contains("COLOR", true) -> 3
+            style.contains("FLAG", true) -> 4
+            style.contains("APP", true) -> 5
+            else -> 1
+        }
+        key("AmbilightOnOff")                                   // open menu, highlight = current style
+        Thread.sleep(900)
+        repeat(idx) { key("CursorUp"); Thread.sleep(300) }      // step up to Uit (top)
+        Thread.sleep(150)
+        return key("Confirm")
+    }
 
     fun ambilightStyle(style: String, menu: String) =
         post(
