@@ -127,12 +127,11 @@ fun RemoteApp(prefs: android.content.SharedPreferences, install: (File) -> Unit)
     ) { pad ->
         Column(
             Modifier.padding(pad).fillMaxSize().verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 8.dp),
+                .padding(horizontal = 16.dp, vertical = 2.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+            verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             PowerButton(onTap = { act { it.key("Standby") } }, onLong = { act { it.wake(mac) }; toast = "Wake-on-LAN verstuurd" })
-            Text("tik = aan/uit · lang indrukken = wake", color = Dim, fontSize = 11.sp)
 
             AmbilightBar { dialog = "ambilight" }
 
@@ -185,23 +184,6 @@ fun RemoteApp(prefs: android.content.SharedPreferences, install: (File) -> Unit)
                 }
             }
 
-            val padKeys = listOf("1","2","3","4","5","6","7","8","9","TEXT","0","GIDS")
-            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                padKeys.chunked(3).forEach { r ->
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        r.forEach { lbl ->
-                            TextKey(lbl, Modifier.weight(1f)) {
-                                when (lbl) {
-                                    "TEXT" -> act { it.key("Teletext") }
-                                    "GIDS" -> act { it.key("Guide") }
-                                    else -> act { it.key("Digit$lbl") }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-            Spacer(Modifier.height(8.dp))
         }
     }
 
@@ -275,9 +257,9 @@ fun OverflowMenu(onSettings: () -> Unit, onInfo: () -> Unit, onUpdate: () -> Uni
 @Composable
 fun PowerButton(onTap: () -> Unit, onLong: () -> Unit) {
     Surface(shape = CircleShape, color = PowerRed,
-        modifier = Modifier.padding(top = 6.dp).size(72.dp).combinedClickable(onClick = onTap, onLongClick = onLong)) {
+        modifier = Modifier.padding(top = 2.dp).size(62.dp).combinedClickable(onClick = onTap, onLongClick = onLong)) {
         Box(contentAlignment = Alignment.Center) {
-            Icon(Icons.Filled.PowerSettingsNew, "Aan/uit", tint = Color.White, modifier = Modifier.size(34.dp))
+            Icon(Icons.Filled.PowerSettingsNew, "Aan/uit", tint = Color.White, modifier = Modifier.size(30.dp))
         }
     }
 }
@@ -291,43 +273,43 @@ fun AmbilightBar(onClick: () -> Unit) {
 
 @Composable
 fun IconKey(icon: ImageVector, label: String? = null, tint: Color = Ink, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    Surface(onClick = onClick, shape = RoundedCornerShape(16.dp), color = Surface1, modifier = modifier.height(if (label != null) 64.dp else 52.dp)) {
+    Surface(onClick = onClick, shape = RoundedCornerShape(16.dp), color = Surface1, modifier = modifier.height(if (label != null) 54.dp else 46.dp)) {
         Column(verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
-            Icon(icon, label, tint = tint, modifier = Modifier.size(24.dp))
-            if (label != null) { Spacer(Modifier.height(3.dp)); Text(label, color = Dim, fontSize = 11.sp) }
+            Icon(icon, label, tint = tint, modifier = Modifier.size(23.dp))
+            if (label != null) { Spacer(Modifier.height(2.dp)); Text(label, color = Dim, fontSize = 11.sp) }
         }
     }
 }
 
 @Composable
 fun TextKey(text: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    Surface(onClick = onClick, shape = RoundedCornerShape(16.dp), color = Surface1, modifier = modifier.height(48.dp)) {
+    Surface(onClick = onClick, shape = RoundedCornerShape(16.dp), color = Surface1, modifier = modifier.height(44.dp)) {
         Box(contentAlignment = Alignment.Center) { Text(text, color = Ink, fontSize = 15.sp) }
     }
 }
 
 @Composable
 fun AppKey(text: String, bg: Color, fg: Color, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    Surface(onClick = onClick, shape = RoundedCornerShape(16.dp), color = bg, modifier = modifier.height(48.dp)) {
+    Surface(onClick = onClick, shape = RoundedCornerShape(16.dp), color = bg, modifier = modifier.height(44.dp)) {
         Box(contentAlignment = Alignment.Center) { Text(text, color = fg, fontSize = 15.sp, fontWeight = FontWeight.SemiBold) }
     }
 }
 
 @Composable
 fun ColourKey(c: Color, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    Surface(onClick = onClick, shape = RoundedCornerShape(14.dp), color = c, modifier = modifier.height(44.dp)) { Box {} }
+    Surface(onClick = onClick, shape = RoundedCornerShape(14.dp), color = c, modifier = modifier.height(38.dp)) { Box {} }
 }
 
 @Composable
 fun DPad(onKey: (String) -> Unit) {
-    Box(Modifier.fillMaxWidth().padding(vertical = 4.dp), contentAlignment = Alignment.Center) {
-        Box(Modifier.size(248.dp).background(Wheel, CircleShape)) {
-            IconButton({ onKey("CursorUp") }, Modifier.align(Alignment.TopCenter).padding(top = 8.dp)) { Icon(Icons.Filled.KeyboardArrowUp, "Omhoog", tint = Ink, modifier = Modifier.size(36.dp)) }
-            IconButton({ onKey("CursorDown") }, Modifier.align(Alignment.BottomCenter).padding(bottom = 8.dp)) { Icon(Icons.Filled.KeyboardArrowDown, "Omlaag", tint = Ink, modifier = Modifier.size(36.dp)) }
-            IconButton({ onKey("CursorLeft") }, Modifier.align(Alignment.CenterStart).padding(start = 8.dp)) { Icon(Icons.Filled.KeyboardArrowLeft, "Links", tint = Ink, modifier = Modifier.size(36.dp)) }
-            IconButton({ onKey("CursorRight") }, Modifier.align(Alignment.CenterEnd).padding(end = 8.dp)) { Icon(Icons.Filled.KeyboardArrowRight, "Rechts", tint = Ink, modifier = Modifier.size(36.dp)) }
-            Surface(onClick = { onKey("Confirm") }, shape = CircleShape, color = Accent, modifier = Modifier.size(100.dp).align(Alignment.Center)) {
-                Box(contentAlignment = Alignment.Center) { Text("OK", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 18.sp) }
+    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(190.dp).background(Wheel, CircleShape)) {
+            IconButton({ onKey("CursorUp") }, Modifier.align(Alignment.TopCenter).padding(top = 4.dp)) { Icon(Icons.Filled.KeyboardArrowUp, "Omhoog", tint = Ink, modifier = Modifier.size(32.dp)) }
+            IconButton({ onKey("CursorDown") }, Modifier.align(Alignment.BottomCenter).padding(bottom = 4.dp)) { Icon(Icons.Filled.KeyboardArrowDown, "Omlaag", tint = Ink, modifier = Modifier.size(32.dp)) }
+            IconButton({ onKey("CursorLeft") }, Modifier.align(Alignment.CenterStart).padding(start = 4.dp)) { Icon(Icons.Filled.KeyboardArrowLeft, "Links", tint = Ink, modifier = Modifier.size(32.dp)) }
+            IconButton({ onKey("CursorRight") }, Modifier.align(Alignment.CenterEnd).padding(end = 4.dp)) { Icon(Icons.Filled.KeyboardArrowRight, "Rechts", tint = Ink, modifier = Modifier.size(32.dp)) }
+            Surface(onClick = { onKey("Confirm") }, shape = CircleShape, color = Accent, modifier = Modifier.size(84.dp).align(Alignment.Center)) {
+                Box(contentAlignment = Alignment.Center) { Text("OK", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 17.sp) }
             }
         }
     }
