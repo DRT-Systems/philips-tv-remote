@@ -1,580 +1,444 @@
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.foundation.ExperimentalFoundationApi::class)
+
 package be.drtsystems.philipsremote
 
-import android.app.AlertDialog
 import android.content.Context
 import android.content.Intent
-import android.graphics.Color
-import android.graphics.Typeface
-import android.graphics.drawable.GradientDrawable
-import android.net.Uri
 import android.os.Bundle
-import android.util.TypedValue
-import android.view.Gravity
-import android.view.View
-import android.view.ViewGroup
-import android.widget.EditText
-import android.widget.LinearLayout
-import android.widget.PopupMenu
-import android.widget.ScrollView
-import android.widget.TextView
-import android.widget.Toast
-import androidx.appcompat.app.AppCompatActivity
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.content.FileProvider
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
-import java.util.concurrent.Executors
 
-class MainActivity : AppCompatActivity() {
+private val Body = Color(0xFF16181D)
+private val Surface1 = Color(0xFF23262E)
+private val Surface2 = Color(0xFF2B2F38)
+private val Wheel = Color(0xFF1E2128)
+private val Ink = Color(0xFFECEEF2)
+private val Dim = Color(0xFF8A909C)
+private val Accent = Color(0xFF3B7DF6)
+private val PowerRed = Color(0xFFE2403B)
+private val Online = Color(0xFF3DD68C)
 
-    private val io = Executors.newSingleThreadExecutor()
-    private val net = Executors.newSingleThreadExecutor()
-    private lateinit var prefs: android.content.SharedPreferences
-    private lateinit var tv: TvClient
-    private var mac = "80:30:49:C7:15:1F"
+private const val REPO = "DRT-Systems/philips-tv-remote"
 
-    private val repo = "DRT-Systems/philips-tv-remote"
-
-    private lateinit var statusDot: TextView
-    private val ui = android.os.Handler(android.os.Looper.getMainLooper())
-    private val poller = object : Runnable {
-        override fun run() {
-            net.execute {
-                val ok = try { tv.ping() } catch (e: Exception) { false }
-                runOnUiThread { setStatus(ok) }
-            }
-            ui.postDelayed(this, 5000)
-        }
-    }
-
-    private fun setStatus(ok: Boolean) {
-        if (!::statusDot.isInitialized) return
-        statusDot.text = if (ok) "● Verbonden" else "● Geen verbinding"
-        statusDot.setTextColor(if (ok) 0xFF3ECF8E.toInt() else 0xFF8B94A3.toInt())
-    }
-
-    // palette
-    private val cBg = 0xFF15171C.toInt()
-    private val cPanel = 0xFF262A32.toInt()
-    private val cPanelHi = 0xFF2F343D.toInt()
-    private val cInk = 0xFFE8EBF0.toInt()
-    private val cDim = 0xFF9AA3B2.toInt()
-    private val cRed = 0xFFD5342B.toInt()
-    private val cAccent = 0xFF3D7DFF.toInt()
-    private val cWheel = 0xFF1E222A.toInt()
-
+class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        prefs = getSharedPreferences("remote", Context.MODE_PRIVATE)
-        tv = TvClient(prefs.getString("ip", "192.168.1.80") ?: "192.168.1.80")
-        mac = prefs.getString("mac", mac) ?: mac
-
-        val root = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setBackgroundColor(cBg)
+        val prefs = getSharedPreferences("remote", Context.MODE_PRIVATE)
+        setContent {
+            MaterialTheme(colorScheme = darkColorScheme(primary = Accent, background = Body, surface = Surface1, onSurface = Ink)) {
+                RemoteApp(prefs, ::installApk)
+            }
         }
-        root.addView(topBar())
-
-        val content = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(12), dp(6), dp(12), dp(16))
-        }
-        buildRemote(content)
-
-        val scroll = ScrollView(this).apply {
-            isFillViewport = true
-            addView(content)
-            layoutParams = LinearLayout.LayoutParams(MATCH, 0, 1f)
-        }
-        root.addView(scroll)
-        setContentView(root)
-
-        // Silent update check on launch (only prompts if a newer build exists)
-        checkUpdates(false)
-
-        // Live TV connection status
-        ui.post(poller)
     }
 
-    override fun onResume() {
-        super.onResume()
-        ui.removeCallbacks(poller)
-        ui.post(poller)
+    private fun installApk(file: File) {
+        val uri = FileProvider.getUriForFile(this, "$packageName.fileprovider", file)
+        startActivity(Intent(Intent.ACTION_VIEW).apply {
+            setDataAndType(uri, "application/vnd.android.package-archive")
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+        })
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun RemoteApp(prefs: android.content.SharedPreferences, install: (File) -> Unit) {
+    val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
+
+    var ip by remember { mutableStateOf(prefs.getString("ip", "192.168.1.80") ?: "192.168.1.80") }
+    var mac by remember { mutableStateOf(prefs.getString("mac", "80:30:49:C7:15:1F") ?: "80:30:49:C7:15:1F") }
+    val tv = remember { TvClient(ip) }
+    tv.ip = ip
+
+    var online by remember { mutableStateOf(false) }
+    var dialog by remember { mutableStateOf<String?>(null) }
+    var update by remember { mutableStateOf<Pair<Int, String>?>(null) }
+    var toast by remember { mutableStateOf<String?>(null) }
+
+    fun act(macro: Boolean = false, block: (TvClient) -> Boolean) {
+        scope.launch {
+            val ok = withContext(Dispatchers.IO) { try { block(tv) } catch (e: Exception) { false } }
+            if (!macro) online = ok
+            if (!ok) toast = "TV niet bereikbaar"
+        }
     }
 
-    override fun onPause() {
-        ui.removeCallbacks(poller)
-        super.onPause()
+    LaunchedEffect(ip) {
+        while (true) { online = withContext(Dispatchers.IO) { tv.ping() }; delay(5000) }
+    }
+    LaunchedEffect(Unit) {
+        val res = withContext(Dispatchers.IO) { fetchLatest() }
+        if (res != null && res.first > BuildConfig.VERSION_CODE) update = res
     }
 
-    // ---- top bar with overflow menu ----
-    private fun topBar(): View {
-        val bar = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(16), dp(10), dp(8), dp(10))
-            setBackgroundColor(cBg)
-        }
-        val title = TextView(this).apply {
-            text = "Philips Remote"
-            setTextColor(cInk)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f)
-            typeface = Typeface.DEFAULT_BOLD
-            layoutParams = LinearLayout.LayoutParams(0, WRAP, 1f)
-        }
-        val menu = TextView(this).apply {
-            text = "⋮"
-            setTextColor(cInk)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 22f)
-            setPadding(dp(14), dp(2), dp(14), dp(2))
-            setOnClickListener { showMenu(this) }
-        }
-        statusDot = TextView(this).apply {
-            text = "● …"
-            setTextColor(cDim)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
-            setPadding(dp(8), 0, dp(8), 0)
-        }
-        bar.addView(title)
-        bar.addView(statusDot)
-        bar.addView(menu)
-        return bar
-    }
-
-    private fun showMenu(anchor: View) {
-        PopupMenu(this, anchor).apply {
-            menu.add("Instellingen (IP / MAC)")
-            menu.add("App-info")
-            menu.add("Controleer op updates")
-            setOnMenuItemClickListener {
-                when (it.title) {
-                    "Instellingen (IP / MAC)" -> showSettings()
-                    "App-info" -> showAppInfo()
-                    "Controleer op updates" -> checkUpdates(true)
+    Scaffold(
+        containerColor = Body,
+        topBar = {
+            TopAppBar(
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = Body, titleContentColor = Ink),
+                title = { Text("Philips Remote", fontWeight = FontWeight.SemiBold) },
+                actions = {
+                    StatusChip(online)
+                    OverflowMenu(
+                        onSettings = { dialog = "settings" },
+                        onInfo = { dialog = "info" },
+                        onUpdate = {
+                            toast = "Controleren…"
+                            scope.launch {
+                                val res = withContext(Dispatchers.IO) { fetchLatest() }
+                                if (res != null && res.first > BuildConfig.VERSION_CODE) update = res
+                                else toast = "Je hebt de laatste versie."
+                            }
+                        }
+                    )
                 }
-                true
-            }
-            show()
+            )
         }
-    }
+    ) { pad ->
+        Column(
+            Modifier.padding(pad).fillMaxSize().verticalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            PowerButton(onTap = { act { it.key("Standby") } }, onLong = { act { it.wake(mac) }; toast = "Wake-on-LAN verstuurd" })
+            Text("tik = aan/uit · lang indrukken = wake", color = Dim, fontSize = 11.sp)
 
-    // ---- the remote ----
-    private fun buildRemote(c: LinearLayout) {
-        // Power (red circle with a drawn power icon)
-        val power = android.widget.ImageView(this).apply {
-            setImageResource(R.drawable.ic_power)
-            val pad = dp(16); setPadding(pad, pad, pad, pad)
-            background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(cRed) }
-            isClickable = true
-            setOnClickListener { act("Power") { it.key("Standby") } }
-            setOnLongClickListener { act("Wake") { it.wake(mac) }; toast("Wake-on-LAN verstuurd"); true }
-        }
-        c.addView(centered(power, 8))
-        hint(c, "tik = aan/uit · lang = wake")
+            AmbilightBar { dialog = "ambilight" }
 
-        // Ambilight bar
-        c.addView(pill("ambilight", cPanel, cInk) { showAmbilight() }, lp(MATCH, dp(44), top = 10))
-
-        // INFO · SEARCH · SOURCES
-        c.addView(row(
-            btn("ⓘ\nINFO") { act("Info") { it.key("Info") } },
-            btn("🔍") { act("Find") { it.key("Find") } },
-            btn("❐\nSOURCES") { showSources() }
-        ), topLp(10))
-
-        // D-pad
-        c.addView(dpad(), topLp(10))
-
-        // Back · Home · Options
-        c.addView(row(
-            btn("←") { act("Back") { it.key("Back") } },
-            btn("🏠") { act("Home") { it.key("Home") } },
-            btn("≡") { act("Options") { it.key("Options") } }
-        ), topLp(10))
-
-        // Playback
-        c.addView(row(
-            btn("⏪") { act("Rew") { it.key("Rewind") } },
-            btn("▶") { act("Play") { it.key("PlayPause") } },
-            btn("⏩") { act("FF") { it.key("FastForward") } }
-        ), topLp(8))
-        c.addView(row(
-            btn("■") { act("Stop") { it.key("Stop") } },
-            btn("⏸") { act("Pause") { it.key("Pause") } },
-            btn("⏺") { act("Rec") { it.key("Record") } }
-        ), topLp(8))
-
-        // Colour buttons
-        c.addView(row(
-            colour(0xFFE23B3B.toInt()) { act("Red") { it.key("RedColour") } },
-            colour(0xFF35B86A.toInt()) { act("Green") { it.key("GreenColour") } },
-            colour(0xFFE8A13A.toInt()) { act("Yellow") { it.key("YellowColour") } },
-            colour(0xFF3D7DFF.toInt()) { act("Blue") { it.key("BlueColour") } }
-        ), topLp(10))
-
-        // Vol rocker | apps | channel rocker  (3 columns)
-        val block = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        val volCol = col(
-            btn("＋") { act("Vol+") { it.key("VolumeUp") } },
-            btn("🔇") { act("Mute") { it.key("Mute") } },
-            btn("−") { act("Vol-") { it.key("VolumeDown") } }
-        )
-        val appCol = col(
-            appBtn("NETFLIX", 0xFFE50914.toInt()) { act("Netflix") { it.appMacro(0); true } },
-            appBtn("Smart TV", cPanelHi) { showApps() },
-            appBtn("Rakuten", cPanelHi) { act("Rakuten") { it.appMacro(3); true } }
-        )
-        val chCol = col(
-            btn("＋") { act("Ch+") { it.key("ChannelStepUp") } },
-            btn("TV") { act("TV") { it.key("WatchTV") } },
-            btn("−") { act("Ch-") { it.key("ChannelStepDown") } }
-        )
-        block.addView(volCol, LinearLayout.LayoutParams(0, WRAP, 1f))
-        block.addView(appCol, LinearLayout.LayoutParams(0, WRAP, 1.4f))
-        block.addView(chCol, LinearLayout.LayoutParams(0, WRAP, 1f))
-        c.addView(block, topLp(12))
-
-        // Number pad
-        val pad = listOf("1","2","3","4","5","6","7","8","9","TEXT","0","GIDS")
-        var r: LinearLayout? = null
-        pad.forEachIndexed { i, label ->
-            if (i % 3 == 0) {
-                r = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-                c.addView(r, topLp(6))
+            Row3 {
+                IconKey(Icons.Filled.Info, "Info", modifier = Modifier.weight(1f)) { act { it.key("Info") } }
+                IconKey(Icons.Filled.Search, "Zoeken", modifier = Modifier.weight(1f)) { act { it.key("Find") } }
+                IconKey(Icons.Filled.Input, "Bronnen", modifier = Modifier.weight(1f)) { dialog = "sources" }
             }
-            val b = btn(label) {
-                when (label) {
-                    "TEXT" -> act("Text") { it.key("Teletext") }
-                    "GIDS" -> act("Guide") { it.key("Guide") }
-                    else -> act("Digit$label") { it.key("Digit$label") }
+
+            DPad { k -> act { it.key(k) } }
+
+            Row3 {
+                IconKey(Icons.Filled.ArrowBack, modifier = Modifier.weight(1f)) { act { it.key("Back") } }
+                IconKey(Icons.Filled.Home, modifier = Modifier.weight(1f)) { act { it.key("Home") } }
+                IconKey(Icons.Filled.Tune, modifier = Modifier.weight(1f)) { act { it.key("Options") } }
+            }
+            Row3 {
+                IconKey(Icons.Filled.FastRewind, modifier = Modifier.weight(1f)) { act { it.key("Rewind") } }
+                IconKey(Icons.Filled.PlayArrow, modifier = Modifier.weight(1f)) { act { it.key("PlayPause") } }
+                IconKey(Icons.Filled.FastForward, modifier = Modifier.weight(1f)) { act { it.key("FastForward") } }
+            }
+            Row3 {
+                IconKey(Icons.Filled.Stop, modifier = Modifier.weight(1f)) { act { it.key("Stop") } }
+                IconKey(Icons.Filled.Pause, modifier = Modifier.weight(1f)) { act { it.key("Pause") } }
+                IconKey(Icons.Filled.FiberManualRecord, tint = PowerRed, modifier = Modifier.weight(1f)) { act { it.key("Record") } }
+            }
+
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                ColourKey(Color(0xFFE23B3B), Modifier.weight(1f)) { act { it.key("RedColour") } }
+                ColourKey(Color(0xFF35B86A), Modifier.weight(1f)) { act { it.key("GreenColour") } }
+                ColourKey(Color(0xFFE8B23A), Modifier.weight(1f)) { act { it.key("YellowColour") } }
+                ColourKey(Color(0xFF3D7DFF), Modifier.weight(1f)) { act { it.key("BlueColour") } }
+            }
+
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    IconKey(Icons.Filled.VolumeUp, modifier = Modifier.fillMaxWidth()) { act { it.key("VolumeUp") } }
+                    IconKey(Icons.Filled.VolumeOff, modifier = Modifier.fillMaxWidth()) { act { it.key("Mute") } }
+                    IconKey(Icons.Filled.VolumeDown, modifier = Modifier.fillMaxWidth()) { act { it.key("VolumeDown") } }
+                }
+                Column(Modifier.weight(1.4f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    AppKey("NETFLIX", Color(0xFFE50914), Color.White, Modifier.fillMaxWidth()) { act(macro = true) { it.appMacro(0); true } }
+                    AppKey("Smart TV", Surface2, Ink, Modifier.fillMaxWidth()) { dialog = "apps" }
+                    AppKey("Rakuten", Surface2, Ink, Modifier.fillMaxWidth()) { act(macro = true) { it.appMacro(3); true } }
+                }
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    IconKey(Icons.Filled.Add, modifier = Modifier.fillMaxWidth()) { act { it.key("ChannelStepUp") } }
+                    TextKey("TV", Modifier.fillMaxWidth()) { act { it.key("WatchTV") } }
+                    IconKey(Icons.Filled.Remove, modifier = Modifier.fillMaxWidth()) { act { it.key("ChannelStepDown") } }
                 }
             }
-            r!!.addView(b, LinearLayout.LayoutParams(0, dp(48), 1f).also { it.setMargins(dp(4), 0, dp(4), 0) })
-        }
-    }
 
-    // ---- dialogs ----
-    private fun showAmbilight() {
-        val v = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(16), dp(8), dp(16), dp(8)) }
-        v.addView(row(
-            btn("Aan") { act("AmbOn") { it.ambilightPower(true) } },
-            btn("Uit") { act("AmbOff") { it.ambilightPower(false) } }
-        ))
-        val styles = listOf(
-            "Standard" to "STANDARD", "Immersive" to "IMMERSIVE", "Vivid" to "VIVID",
-            "Natural" to "NATURAL", "Game" to "GAME"
-        )
-        val audio = listOf("VU meter" to "VU_METER", "Spectrum" to "SPECTRUM_ANALYZER")
-        var rr: LinearLayout? = null
-        styles.forEachIndexed { i, s ->
-            if (i % 3 == 0) { rr = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }; v.addView(rr, topLp(6)) }
-            rr!!.addView(btn(s.first) { act("Amb") { c2 -> c2.ambilightStyle("FOLLOW_VIDEO", s.second) } },
-                LinearLayout.LayoutParams(0, dp(46), 1f).also { it.setMargins(dp(4),0,dp(4),0) })
-        }
-        val ar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        audio.forEach { a -> ar.addView(btn(a.first) { act("AmbA") { c2 -> c2.ambilightStyle("FOLLOW_AUDIO", a.second) } },
-            LinearLayout.LayoutParams(0, dp(46), 1f).also { it.setMargins(dp(4),0,dp(4),0) }) }
-        v.addView(ar, topLp(6))
-        // lounge colours
-        val cols = listOf(
-            Triple(0,240,190) to 0xFFE23B3B.toInt(), Triple(18,240,190) to 0xFFE8800F.toInt(),
-            Triple(42,240,200) to 0xFFE8C20F.toInt(), Triple(85,235,180) to 0xFF35B86A.toInt(),
-            Triple(128,240,190) to 0xFF17C3C3.toInt(), Triple(160,240,190) to 0xFF3D7DFF.toInt(),
-            Triple(200,235,185) to 0xFFB05CFF.toInt(), Triple(236,200,195) to 0xFFFF7AC2.toInt()
-        )
-        var cr: LinearLayout? = null
-        cols.forEachIndexed { i, pair ->
-            if (i % 4 == 0) { cr = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }; v.addView(cr, topLp(6)) }
-            val sw = round(pair.second, "", 0).apply {
-                val (h,s,b) = pair.first
-                setOnClickListener { act("Lounge") { c2 -> c2.lounge(h, s, b) } }
-            }
-            cr!!.addView(sw, LinearLayout.LayoutParams(0, dp(42), 1f).also { it.setMargins(dp(4),0,dp(4),0) })
-        }
-        dialog("Ambilight", v)
-    }
-
-    private fun showSources() {
-        val v = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(16), dp(8), dp(16), dp(8)) }
-        listOf("Netwerk" to 2, "USB" to 3, "HDMI 1" to 4, "Gameconsole" to 5, "HDMI 3" to 6).forEach { (n, s) ->
-            v.addView(btn(n) { act("Src") { it.sourceMacro(s); true } }, lp(MATCH, dp(50), top = 6))
-        }
-        dialog("Bronnen", v)
-    }
-
-    private fun showApps() {
-        val v = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(16), dp(8), dp(16), dp(8)) }
-        listOf("Netflix" to 0, "Prime Video" to 1, "Plex" to 2, "Rakuten TV" to 3).forEach { (n, s) ->
-            v.addView(btn(n) { act("App") { it.appMacro(s); true } }, lp(MATCH, dp(50), top = 6))
-        }
-        dialog("Apps", v)
-    }
-
-    private fun showSettings() {
-        val v = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(12), dp(20), dp(4)) }
-        v.addView(label("TV IP-adres"))
-        val ipIn = input(tv.ip); v.addView(ipIn)
-        v.addView(label("MAC-adres (Wake-on-LAN)").also { it.setPadding(0, dp(12), 0, 0) })
-        val macIn = input(mac); v.addView(macIn)
-        AlertDialog.Builder(this)
-            .setTitle("Instellingen")
-            .setView(v)
-            .setPositiveButton("Opslaan") { _, _ ->
-                val ip = ipIn.text.toString().trim()
-                val m = macIn.text.toString().trim()
-                if (ip.isNotEmpty()) { tv.ip = ip; prefs.edit().putString("ip", ip).apply() }
-                if (m.isNotEmpty()) { mac = m; prefs.edit().putString("mac", m).apply() }
-                toast("Opgeslagen")
-            }
-            .setNegativeButton("Annuleren", null)
-            .show()
-    }
-
-    private fun showAppInfo() {
-        val name = BuildConfig.VERSION_NAME
-        val code = BuildConfig.VERSION_CODE
-        val v = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(12), dp(20), dp(4)) }
-        v.addView(infoLine("Versie", "$name  (build $code)"))
-        v.addView(infoLine("TV", "${tv.ip}  ·  $mac"))
-        v.addView(infoLine("Repository", repo))
-        AlertDialog.Builder(this)
-            .setTitle("App-info")
-            .setView(v)
-            .setPositiveButton("Controleer op updates") { _, _ -> checkUpdates(true) }
-            .setNeutralButton("Open op GitHub") { _, _ ->
-                openUrl("https://github.com/$repo/releases/latest")
-            }
-            .setNegativeButton("Sluiten", null)
-            .show()
-    }
-
-    // ---- updater ----
-    private fun checkUpdates(interactive: Boolean) {
-        if (interactive) toast("Controleren op updates…")
-        net.execute {
-            try {
-                val json = httpGet("https://api.github.com/repos/$repo/releases/latest")
-                val obj = JSONObject(json)
-                val relName = obj.optString("name", obj.optString("tag_name", ""))
-                val latest = Regex("(\\d+)").find(relName)?.value?.toIntOrNull() ?: -1
-                val assets = obj.optJSONArray("assets")
-                var apkUrl: String? = null
-                if (assets != null) for (i in 0 until assets.length()) {
-                    val a = assets.getJSONObject(i)
-                    if (a.optString("name").endsWith(".apk")) { apkUrl = a.optString("browser_download_url"); break }
-                }
-                runOnUiThread {
-                    if (latest > BuildConfig.VERSION_CODE && apkUrl != null) {
-                        AlertDialog.Builder(this)
-                            .setTitle("Update beschikbaar")
-                            .setMessage("Build $latest is beschikbaar (jij hebt ${BuildConfig.VERSION_CODE}).")
-                            .setPositiveButton("Download & installeer") { _, _ -> downloadAndInstall(apkUrl!!) }
-                            .setNegativeButton("Later", null)
-                            .show()
-                    } else if (interactive) {
-                        toast("Je hebt de laatste versie (build ${BuildConfig.VERSION_CODE}).")
+            val padKeys = listOf("1","2","3","4","5","6","7","8","9","TEXT","0","GIDS")
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                padKeys.chunked(3).forEach { r ->
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        r.forEach { lbl ->
+                            TextKey(lbl, Modifier.weight(1f)) {
+                                when (lbl) {
+                                    "TEXT" -> act { it.key("Teletext") }
+                                    "GIDS" -> act { it.key("Guide") }
+                                    else -> act { it.key("Digit$lbl") }
+                                }
+                            }
+                        }
                     }
                 }
-            } catch (e: Exception) {
-                if (interactive) runOnUiThread {
-                    AlertDialog.Builder(this)
-                        .setTitle("Updatecontrole mislukt")
-                        .setMessage("Kon de releases niet lezen (repo is mogelijk privé). Open de pagina in de browser?")
-                        .setPositiveButton("Open browser") { _, _ -> openUrl("https://github.com/$repo/releases/latest") }
-                        .setNegativeButton("Sluiten", null)
-                        .show()
-                }
             }
+            Spacer(Modifier.height(8.dp))
         }
     }
 
-    private fun downloadAndInstall(url: String) {
-        toast("Downloaden…")
-        net.execute {
-            try {
-                val out = File(externalCacheDir, "update.apk")
-                val conn = (URL(url).openConnection() as HttpURLConnection).apply {
-                    instanceFollowRedirects = true
-                    connectTimeout = 15000; readTimeout = 30000
-                }
-                conn.inputStream.use { input -> out.outputStream().use { input.copyTo(it) } }
-                conn.disconnect()
-                val uri = FileProvider.getUriForFile(this, "$packageName.fileprovider", out)
-                val intent = Intent(Intent.ACTION_VIEW).apply {
-                    setDataAndType(uri, "application/vnd.android.package-archive")
-                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
-                }
-                runOnUiThread { startActivity(intent) }
-            } catch (e: Exception) {
-                runOnUiThread { openUrl(url) }
+    when (dialog) {
+        "ambilight" -> AmbilightDialog({ dialog = null }) { b -> act(false, b) }
+        "sources" -> ListDialog("Bronnen",
+            listOf("Netwerk" to 2, "USB" to 3, "HDMI 1" to 4, "Gameconsole" to 5, "HDMI 3" to 6),
+            { s -> act(macro = true) { it.sourceMacro(s); true } }, { dialog = null })
+        "apps" -> ListDialog("Apps",
+            listOf("Netflix" to 0, "Prime Video" to 1, "Plex" to 2, "Rakuten TV" to 3),
+            { s -> act(macro = true) { it.appMacro(s); true } }, { dialog = null })
+        "settings" -> SettingsDialog(ip, mac, { nip, nmac ->
+            ip = nip; mac = nmac; tv.ip = nip
+            prefs.edit().putString("ip", nip).putString("mac", nmac).apply()
+            dialog = null; toast = "Opgeslagen"
+        }, { dialog = null })
+        "info" -> InfoDialog(ip, mac) { dialog = null }
+    }
+
+    update?.let { (build, url) ->
+        AlertDialog(
+            onDismissRequest = { update = null },
+            title = { Text("Update beschikbaar") },
+            text = { Text("Build $build is beschikbaar (jij hebt ${BuildConfig.VERSION_CODE}).") },
+            confirmButton = {
+                TextButton(onClick = {
+                    update = null; toast = "Downloaden…"
+                    scope.launch {
+                        val f = withContext(Dispatchers.IO) { download(ctx, url) }
+                        if (f != null) install(f) else toast = "Download mislukt"
+                    }
+                }) { Text("Download & installeer") }
+            },
+            dismissButton = { TextButton(onClick = { update = null }) { Text("Later") } }
+        )
+    }
+
+    toast?.let { msg ->
+        LaunchedEffect(msg) {
+            android.widget.Toast.makeText(ctx, msg, android.widget.Toast.LENGTH_SHORT).show()
+            toast = null
+        }
+    }
+}
+
+@Composable
+fun Row3(content: @Composable RowScope.() -> Unit) =
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), content = content)
+
+@Composable
+fun StatusChip(online: Boolean) {
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(end = 4.dp)) {
+        Box(Modifier.size(8.dp).background(if (online) Online else Dim, CircleShape))
+        Spacer(Modifier.width(6.dp))
+        Text(if (online) "Verbonden" else "Offline", color = if (online) Online else Dim, fontSize = 12.sp)
+    }
+}
+
+@Composable
+fun OverflowMenu(onSettings: () -> Unit, onInfo: () -> Unit, onUpdate: () -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    IconButton(onClick = { open = true }) { Icon(Icons.Filled.MoreVert, "Menu", tint = Ink) }
+    DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+        DropdownMenuItem(text = { Text("Instellingen (IP / MAC)") }, onClick = { open = false; onSettings() })
+        DropdownMenuItem(text = { Text("App-info") }, onClick = { open = false; onInfo() })
+        DropdownMenuItem(text = { Text("Controleer op updates") }, onClick = { open = false; onUpdate() })
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+fun PowerButton(onTap: () -> Unit, onLong: () -> Unit) {
+    Surface(shape = CircleShape, color = PowerRed,
+        modifier = Modifier.padding(top = 6.dp).size(72.dp).combinedClickable(onClick = onTap, onLongClick = onLong)) {
+        Box(contentAlignment = Alignment.Center) {
+            Icon(Icons.Filled.PowerSettingsNew, "Aan/uit", tint = Color.White, modifier = Modifier.size(34.dp))
+        }
+    }
+}
+
+@Composable
+fun AmbilightBar(onClick: () -> Unit) {
+    Surface(onClick = onClick, shape = RoundedCornerShape(22.dp), color = Surface1, modifier = Modifier.fillMaxWidth().height(46.dp)) {
+        Box(contentAlignment = Alignment.Center) { Text("ambilight", color = Ink, fontSize = 15.sp, fontWeight = FontWeight.Medium) }
+    }
+}
+
+@Composable
+fun IconKey(icon: ImageVector, label: String? = null, tint: Color = Ink, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    Surface(onClick = onClick, shape = RoundedCornerShape(16.dp), color = Surface1, modifier = modifier.height(if (label != null) 64.dp else 52.dp)) {
+        Column(verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
+            Icon(icon, label, tint = tint, modifier = Modifier.size(24.dp))
+            if (label != null) { Spacer(Modifier.height(3.dp)); Text(label, color = Dim, fontSize = 11.sp) }
+        }
+    }
+}
+
+@Composable
+fun TextKey(text: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    Surface(onClick = onClick, shape = RoundedCornerShape(16.dp), color = Surface1, modifier = modifier.height(48.dp)) {
+        Box(contentAlignment = Alignment.Center) { Text(text, color = Ink, fontSize = 15.sp) }
+    }
+}
+
+@Composable
+fun AppKey(text: String, bg: Color, fg: Color, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    Surface(onClick = onClick, shape = RoundedCornerShape(16.dp), color = bg, modifier = modifier.height(48.dp)) {
+        Box(contentAlignment = Alignment.Center) { Text(text, color = fg, fontSize = 15.sp, fontWeight = FontWeight.SemiBold) }
+    }
+}
+
+@Composable
+fun ColourKey(c: Color, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    Surface(onClick = onClick, shape = RoundedCornerShape(14.dp), color = c, modifier = modifier.height(44.dp)) { Box {} }
+}
+
+@Composable
+fun DPad(onKey: (String) -> Unit) {
+    Box(Modifier.fillMaxWidth().padding(vertical = 4.dp), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(248.dp).background(Wheel, CircleShape)) {
+            IconButton({ onKey("CursorUp") }, Modifier.align(Alignment.TopCenter).padding(top = 8.dp)) { Icon(Icons.Filled.KeyboardArrowUp, "Omhoog", tint = Ink, modifier = Modifier.size(36.dp)) }
+            IconButton({ onKey("CursorDown") }, Modifier.align(Alignment.BottomCenter).padding(bottom = 8.dp)) { Icon(Icons.Filled.KeyboardArrowDown, "Omlaag", tint = Ink, modifier = Modifier.size(36.dp)) }
+            IconButton({ onKey("CursorLeft") }, Modifier.align(Alignment.CenterStart).padding(start = 8.dp)) { Icon(Icons.Filled.KeyboardArrowLeft, "Links", tint = Ink, modifier = Modifier.size(36.dp)) }
+            IconButton({ onKey("CursorRight") }, Modifier.align(Alignment.CenterEnd).padding(end = 8.dp)) { Icon(Icons.Filled.KeyboardArrowRight, "Rechts", tint = Ink, modifier = Modifier.size(36.dp)) }
+            Surface(onClick = { onKey("Confirm") }, shape = CircleShape, color = Accent, modifier = Modifier.size(100.dp).align(Alignment.Center)) {
+                Box(contentAlignment = Alignment.Center) { Text("OK", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 18.sp) }
             }
         }
     }
+}
 
-    private fun httpGet(url: String): String {
-        val conn = (URL(url).openConnection() as HttpURLConnection).apply {
+@Composable
+fun AmbilightDialog(onClose: () -> Unit, run: ((TvClient) -> Boolean) -> Unit) {
+    AlertDialog(onDismissRequest = onClose, confirmButton = {}, dismissButton = { TextButton(onClick = onClose) { Text("Sluiten") } },
+        title = { Text("Ambilight") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilledTonalButton(onClick = { run { it.ambilightPower(true) } }, modifier = Modifier.weight(1f)) { Text("Aan") }
+                    FilledTonalButton(onClick = { run { it.ambilightPower(false) } }, modifier = Modifier.weight(1f)) { Text("Uit") }
+                }
+                val styles = listOf("Standard" to "STANDARD", "Immersive" to "IMMERSIVE", "Vivid" to "VIVID", "Natural" to "NATURAL", "Game" to "GAME")
+                styles.chunked(2).forEach { r ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                        r.forEach { s -> OutlinedButton(onClick = { run { c -> c.ambilightStyle("FOLLOW_VIDEO", s.second) } }, modifier = Modifier.weight(1f)) { Text(s.first) } }
+                        if (r.size == 1) Spacer(Modifier.weight(1f))
+                    }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                    OutlinedButton(onClick = { run { c -> c.ambilightStyle("FOLLOW_AUDIO", "VU_METER") } }, modifier = Modifier.weight(1f)) { Text("VU meter") }
+                    OutlinedButton(onClick = { run { c -> c.ambilightStyle("FOLLOW_AUDIO", "SPECTRUM_ANALYZER") } }, modifier = Modifier.weight(1f)) { Text("Spectrum") }
+                }
+                val cols = listOf(
+                    Triple(0,240,190) to Color(0xFFE23B3B), Triple(28,220,170) to Color(0xFFE8800F),
+                    Triple(42,240,200) to Color(0xFFE8C20F), Triple(85,235,180) to Color(0xFF35B86A),
+                    Triple(128,240,190) to Color(0xFF17C3C3), Triple(160,240,190) to Color(0xFF3D7DFF),
+                    Triple(200,235,185) to Color(0xFFB05CFF), Triple(236,200,195) to Color(0xFFFF7AC2))
+                cols.chunked(4).forEach { r ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                        r.forEach { (hsb, col) ->
+                            Surface(onClick = { run { c -> c.lounge(hsb.first, hsb.second, hsb.third) } }, shape = RoundedCornerShape(12.dp), color = col, modifier = Modifier.weight(1f).height(40.dp)) { Box {} }
+                        }
+                    }
+                }
+            }
+        })
+}
+
+@Composable
+fun ListDialog(title: String, items: List<Pair<String, Int>>, onPick: (Int) -> Unit, onClose: () -> Unit) {
+    AlertDialog(onDismissRequest = onClose, confirmButton = {}, dismissButton = { TextButton(onClick = onClose) { Text("Sluiten") } },
+        title = { Text(title) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                items.forEach { (name, v) -> FilledTonalButton(onClick = { onPick(v); onClose() }, modifier = Modifier.fillMaxWidth()) { Text(name) } }
+            }
+        })
+}
+
+@Composable
+fun SettingsDialog(ip: String, mac: String, onSave: (String, String) -> Unit, onClose: () -> Unit) {
+    var ipv by remember { mutableStateOf(ip) }
+    var macv by remember { mutableStateOf(mac) }
+    AlertDialog(onDismissRequest = onClose, title = { Text("Instellingen") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                OutlinedTextField(ipv, { ipv = it }, label = { Text("TV IP-adres") }, singleLine = true)
+                OutlinedTextField(macv, { macv = it }, label = { Text("MAC (Wake-on-LAN)") }, singleLine = true)
+            }
+        },
+        confirmButton = { TextButton(onClick = { onSave(ipv.trim(), macv.trim()) }) { Text("Opslaan") } },
+        dismissButton = { TextButton(onClick = onClose) { Text("Annuleren") } })
+}
+
+@Composable
+fun InfoDialog(ip: String, mac: String, onClose: () -> Unit) {
+    AlertDialog(onDismissRequest = onClose, title = { Text("App-info") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("Versie ${BuildConfig.VERSION_NAME} (build ${BuildConfig.VERSION_CODE})", color = Ink)
+                Text("TV: $ip", color = Dim)
+                Text("MAC: $mac", color = Dim)
+                Text("Repo: $REPO", color = Dim)
+            }
+        },
+        confirmButton = { TextButton(onClick = onClose) { Text("Sluiten") } })
+}
+
+private fun fetchLatest(): Pair<Int, String>? {
+    return try {
+        val conn = (URL("https://api.github.com/repos/$REPO/releases/latest").openConnection() as HttpURLConnection).apply {
             connectTimeout = 10000; readTimeout = 10000
             setRequestProperty("Accept", "application/vnd.github+json")
         }
-        return conn.inputStream.bufferedReader().use { it.readText() }.also { conn.disconnect() }
-    }
-
-    // ---- helpers ----
-    private fun act(tag: String, action: (TvClient) -> Boolean) {
-        io.execute {
-            val ok = try { action(tv) } catch (e: Exception) { false }
-            runOnUiThread {
-                setStatus(ok)
-                if (!ok) toast("TV niet bereikbaar")
-            }
+        val txt = conn.inputStream.bufferedReader().use { it.readText() }
+        conn.disconnect()
+        val obj = JSONObject(txt)
+        val name = obj.optString("name", obj.optString("tag_name", ""))
+        val build = Regex("(\\d+)").find(name)?.value?.toIntOrNull() ?: return null
+        val assets = obj.optJSONArray("assets") ?: return null
+        var url: String? = null
+        for (i in 0 until assets.length()) {
+            val a = assets.getJSONObject(i)
+            if (a.optString("name").endsWith(".apk")) { url = a.optString("browser_download_url"); break }
         }
-    }
+        if (url == null) null else build to url
+    } catch (e: Exception) { null }
+}
 
-    private fun dialog(title: String, body: View) {
-        val sv = ScrollView(this).apply { addView(body) }
-        AlertDialog.Builder(this).setTitle(title).setView(sv).setNegativeButton("Sluiten", null).show()
-    }
-
-    private fun btn(text: String, onClick: () -> Unit): TextView = make(text, cPanel, cInk, 14f, onClick)
-    private fun appBtn(text: String, bg: Int, onClick: () -> Unit): TextView =
-        make(text, bg, if (bg == 0xFFE50914.toInt()) Color.WHITE else cInk, 13f, onClick)
-
-    private fun colour(c: Int, onClick: () -> Unit): TextView = make("", c, c, 12f, onClick)
-
-    private fun make(text: String, bg: Int, fg: Int, size: Float, onClick: () -> Unit): TextView =
-        TextView(this).apply {
-            this.text = text
-            setTextColor(fg)
-            gravity = Gravity.CENTER
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, size)
-            setLineSpacing(0f, 0.95f)
-            background = pillBg(bg)
-            setPadding(dp(4), dp(8), dp(4), dp(8))
-            isClickable = true
-            setOnClickListener { onClick() }
+private fun download(ctx: Context, url: String): File? {
+    return try {
+        val out = File(ctx.externalCacheDir, "update.apk")
+        val conn = (URL(url).openConnection() as HttpURLConnection).apply {
+            instanceFollowRedirects = true; connectTimeout = 15000; readTimeout = 30000
         }
-
-    private fun round(bg: Int, text: String, sizeSp: Int): TextView =
-        TextView(this).apply {
-            this.text = text
-            setTextColor(Color.WHITE)
-            gravity = Gravity.CENTER
-            if (sizeSp > 0) setTextSize(TypedValue.COMPLEX_UNIT_SP, 26f)
-            background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(bg) }
-            isClickable = true
-            if (sizeSp > 0) { minWidth = dp(sizeSp); minHeight = dp(sizeSp) }
-        }
-
-    private fun pill(text: String, bg: Int, fg: Int, onClick: () -> Unit): TextView =
-        TextView(this).apply {
-            this.text = text
-            setTextColor(fg)
-            gravity = Gravity.CENTER
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
-            typeface = Typeface.create(Typeface.DEFAULT, Typeface.ITALIC)
-            background = GradientDrawable().apply { cornerRadius = dp(22).toFloat(); setColor(bg) }
-            isClickable = true
-            setOnClickListener { onClick() }
-        }
-
-    private fun pillBg(bg: Int) = GradientDrawable().apply { cornerRadius = dp(16).toFloat(); setColor(bg) }
-
-    private fun row(vararg views: View): LinearLayout {
-        val l = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        views.forEach { l.addView(it, LinearLayout.LayoutParams(0, dp(52), 1f).also { p -> p.setMargins(dp(4),0,dp(4),0) }) }
-        return l
-    }
-
-    private fun col(vararg views: View): LinearLayout {
-        val l = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        views.forEach { l.addView(it, LinearLayout.LayoutParams(MATCH, dp(48)).also { p -> p.setMargins(dp(4),dp(4),dp(4),dp(4)) }) }
-        return l
-    }
-
-    private fun dpad(): View {
-        val wheel = dp(236)
-        val holder = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER
-        }
-        val fl = android.widget.FrameLayout(this).apply {
-            background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(cWheel) }
-        }
-        val grid = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        val rows = listOf(
-            listOf(null, "up", null),
-            listOf("left", "ok", "right"),
-            listOf(null, "down", null)
-        )
-        rows.forEach { rr ->
-            val hr = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-            rr.forEach { cell ->
-                val view: View = when (cell) {
-                    "up" -> arrow("▲") { act("Up") { it.key("CursorUp") } }
-                    "down" -> arrow("▼") { act("Down") { it.key("CursorDown") } }
-                    "left" -> arrow("◀") { act("Left") { it.key("CursorLeft") } }
-                    "right" -> arrow("▶") { act("Right") { it.key("CursorRight") } }
-                    "ok" -> TextView(this).apply {
-                        text = "OK"; setTextColor(Color.WHITE); gravity = Gravity.CENTER
-                        setTextSize(TypedValue.COMPLEX_UNIT_SP, 17f)
-                        typeface = Typeface.DEFAULT_BOLD
-                        background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(cAccent) }
-                        isClickable = true
-                        setOnClickListener { act("OK") { it.key("Confirm") } }
-                    }
-                    else -> View(this)
-                }
-                hr.addView(view, LinearLayout.LayoutParams(0, dp(66), 1f).also { it.setMargins(dp(8), dp(8), dp(8), dp(8)) })
-            }
-            grid.addView(hr)
-        }
-        fl.addView(grid, android.widget.FrameLayout.LayoutParams(wheel, wheel))
-        holder.addView(fl, LinearLayout.LayoutParams(wheel, wheel))
-        return holder
-    }
-
-    private fun arrow(glyph: String, onClick: () -> Unit) = TextView(this).apply {
-        text = glyph; setTextColor(cInk); gravity = Gravity.CENTER
-        setTextSize(TypedValue.COMPLEX_UNIT_SP, 20f)
-        isClickable = true
-        setOnClickListener { onClick() }
-    }
-
-    private fun centered(v: View, topDp: Int): LinearLayout {
-        val l = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
-        l.addView(v, LinearLayout.LayoutParams(dp(64), dp(64)))
-        (v.layoutParams as LinearLayout.LayoutParams).topMargin = dp(topDp)
-        return l
-    }
-
-    private fun hint(c: LinearLayout, t: String) {
-        c.addView(TextView(this).apply {
-            text = t; setTextColor(cDim); gravity = Gravity.CENTER
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f); setPadding(0, dp(4), 0, 0)
-        })
-    }
-
-    private fun label(t: String) = TextView(this).apply { text = t; setTextColor(cDim); setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f) }
-    private fun input(value: String) = EditText(this).apply {
-        setText(value); setTextColor(cInk); setHintTextColor(cDim)
-    }
-    private fun infoLine(k: String, v: String) = TextView(this).apply {
-        text = "$k:  $v"; setTextColor(cInk); setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f); setPadding(0, dp(6), 0, dp(6))
-    }
-
-    private fun openUrl(u: String) =
-        try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(u))) } catch (e: Exception) {}
-
-    private fun toast(t: String) = Toast.makeText(this, t, Toast.LENGTH_SHORT).show()
-    private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
-    private fun topLp(top: Int) = LinearLayout.LayoutParams(MATCH, WRAP).also { it.topMargin = dp(top) }
-    private fun lp(w: Int, h: Int, top: Int = 0) = LinearLayout.LayoutParams(w, h).also { it.topMargin = dp(top) }
-
-    override fun onDestroy() { ui.removeCallbacks(poller); io.shutdownNow(); net.shutdownNow(); super.onDestroy() }
-
-    companion object {
-        const val MATCH = ViewGroup.LayoutParams.MATCH_PARENT
-        const val WRAP = ViewGroup.LayoutParams.WRAP_CONTENT
-    }
+        conn.inputStream.use { input -> out.outputStream().use { input.copyTo(it) } }
+        conn.disconnect()
+        out
+    } catch (e: Exception) { null }
 }
