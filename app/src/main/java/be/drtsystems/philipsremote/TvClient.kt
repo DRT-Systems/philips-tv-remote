@@ -71,30 +71,16 @@ class TvClient(@Volatile var ip: String) {
     }
 
     /**
-     * Turn Ambilight off via the on-screen style menu. The config/power APIs are
-     * ignored on this set, so: read the current style, open the menu (it highlights
-     * the current style) and step up to the top entry "Uit".
-     * Menu order: Uit(0) · Video volgen(1) · Audio volgen(2) · Lounge Light(3) · Vlag volgen(4) · App volgen(5)
+     * Turn Ambilight off via the direct JointSpace API. The config/power POSTs
+     * looked "ignored" in early testing, but that was before cleartext HTTP was
+     * enabled (no POST reached the TV then). With cleartext on, set the style
+     * config to OFF (exactly what the TV reports when off) and clear the power flag.
      */
     fun ambilightOff(): Boolean {
-        val style = ambilightStyleName()
-        val idx = when {
-            style == null -> 1
-            style.equals("OFF", true) -> return true
-            style.equals("FOLLOW_VIDEO", true) -> 1
-            style.equals("FOLLOW_AUDIO", true) -> 2
-            style.contains("LOUNGE", true) || style.contains("COLOR", true) -> 3
-            style.contains("FLAG", true) -> 4
-            style.contains("APP", true) -> 5
-            else -> 1
-        }
-        key("AmbilightOnOff")                                   // open menu (focus starts in the right sub-list)
-        Thread.sleep(1700)
-        key("CursorLeft")                                       // move into the style column (left)
-        Thread.sleep(600)
-        repeat(idx) { key("CursorUp"); Thread.sleep(550) }      // step up to Uit (top of the style column)
-        Thread.sleep(350)
-        return key("Confirm")                                   // select Uit (no sub-list → applies and closes)
+        val ok = post("ambilight/currentconfiguration", "{\"styleName\":\"OFF\",\"isExpert\":false}")
+        Thread.sleep(150)
+        post("ambilight/power", "{\"power\":\"Off\"}")
+        return ok
     }
 
     fun ambilightStyle(style: String, menu: String) =
