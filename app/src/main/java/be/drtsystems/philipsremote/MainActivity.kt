@@ -309,26 +309,36 @@ fun DPad(onKey: (String) -> Unit) {
 }
 
 @Composable
+private fun SectionLabel(text: String) =
+    Text(text, color = Dim, fontSize = 12.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(top = 6.dp, bottom = 2.dp))
+
+@Composable
 fun AmbilightDialog(onClose: () -> Unit, run: ((TvClient) -> Boolean) -> Unit) {
     AlertDialog(onDismissRequest = onClose, confirmButton = {}, dismissButton = { TextButton(onClick = onClose) { Text("Sluiten") } },
         title = { Text("Ambilight") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilledTonalButton(onClick = { run { it.ambilightPower(true) } }, modifier = Modifier.weight(1f)) { Text("Aan") }
-                    FilledTonalButton(onClick = { run { it.ambilightPower(false) } }, modifier = Modifier.weight(1f)) { Text("Uit") }
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                    Button(onClick = { run { it.ambilightPower(true) } }, modifier = Modifier.weight(1f)) { Text("Aan") }
+                    FilledTonalButton(onClick = { run { it.ambilightOff() } }, modifier = Modifier.weight(1f)) { Text("Uit") }
                 }
+
+                SectionLabel("Volg video")
                 val styles = listOf("Standard" to "STANDARD", "Immersive" to "IMMERSIVE", "Vivid" to "VIVID", "Natural" to "NATURAL", "Game" to "GAME")
                 styles.chunked(2).forEach { r ->
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                        r.forEach { s -> OutlinedButton(onClick = { run { c -> c.ambilightStyle("FOLLOW_VIDEO", s.second) } }, modifier = Modifier.weight(1f)) { Text(s.first) } }
+                        r.forEach { s -> FilledTonalButton(onClick = { run { c -> c.ambilightStyle("FOLLOW_VIDEO", s.second) } }, modifier = Modifier.weight(1f)) { Text(s.first) } }
                         if (r.size == 1) Spacer(Modifier.weight(1f))
                     }
                 }
+
+                SectionLabel("Volg audio")
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                    OutlinedButton(onClick = { run { c -> c.ambilightStyle("FOLLOW_AUDIO", "VU_METER") } }, modifier = Modifier.weight(1f)) { Text("VU meter") }
-                    OutlinedButton(onClick = { run { c -> c.ambilightStyle("FOLLOW_AUDIO", "SPECTRUM_ANALYZER") } }, modifier = Modifier.weight(1f)) { Text("Spectrum") }
+                    FilledTonalButton(onClick = { run { c -> c.ambilightStyle("FOLLOW_AUDIO", "VU_METER") } }, modifier = Modifier.weight(1f)) { Text("VU meter") }
+                    FilledTonalButton(onClick = { run { c -> c.ambilightStyle("FOLLOW_AUDIO", "SPECTRUM_ANALYZER") } }, modifier = Modifier.weight(1f)) { Text("Spectrum") }
                 }
+
+                SectionLabel("Sfeerlicht")
                 val cols = listOf(
                     Triple(0,240,190) to Color(0xFFE23B3B), Triple(28,220,170) to Color(0xFFE8800F),
                     Triple(42,240,200) to Color(0xFFE8C20F), Triple(85,235,180) to Color(0xFF35B86A),
@@ -337,7 +347,7 @@ fun AmbilightDialog(onClose: () -> Unit, run: ((TvClient) -> Boolean) -> Unit) {
                 cols.chunked(4).forEach { r ->
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                         r.forEach { (hsb, col) ->
-                            Surface(onClick = { run { c -> c.loungeColour(hsb.first, hsb.second, hsb.third) } }, shape = RoundedCornerShape(12.dp), color = col, modifier = Modifier.weight(1f).height(40.dp)) { Box {} }
+                            Surface(onClick = { run { c -> c.loungeColour(hsb.first, hsb.second, hsb.third) } }, shape = RoundedCornerShape(12.dp), color = col, modifier = Modifier.weight(1f).height(44.dp)) { Box {} }
                         }
                     }
                 }

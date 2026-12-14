@@ -58,6 +58,13 @@ class TvClient(@Volatile var ip: String) {
     fun ambilightPower(on: Boolean) =
         post("ambilight/power", "{\"power\":\"${if (on) "On" else "Off"}\"}")
 
+    /** Turn Ambilight off reliably even from a follow-style: power off + OFF style. */
+    fun ambilightOff(): Boolean {
+        val a = post("ambilight/power", "{\"power\":\"Off\"}")
+        val b = post("ambilight/currentconfiguration", "{\"styleName\":\"OFF\",\"isExpert\":false,\"menuSetting\":\"STANDARD\"}")
+        return a || b
+    }
+
     fun ambilightStyle(style: String, menu: String) =
         post(
             "ambilight/currentconfiguration",
