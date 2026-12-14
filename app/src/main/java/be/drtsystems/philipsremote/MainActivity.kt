@@ -69,6 +69,9 @@ class MainActivity : AppCompatActivity() {
         }
         root.addView(scroll)
         setContentView(root)
+
+        // Silent update check on launch (only prompts if a newer build exists)
+        checkUpdates(false)
     }
 
     // ---- top bar with overflow menu ----
