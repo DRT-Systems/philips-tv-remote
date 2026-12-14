@@ -76,11 +76,17 @@ class TvClient(@Volatile var ip: String) {
     fun volume(level: Int) =
         post("audio/volume", "{\"muted\":false,\"current\":$level}")
 
-    /** Walk the on-screen Source menu: open it, reset to the far-left, step right, confirm. */
+    /**
+     * Walk the on-screen Source menu. It opens with focus on the top tab row, so
+     * normalize (Up to the tabs, Down into the tiles), reset to the far-left tile,
+     * step right to the target, confirm. Tile 0 = Screen mirroring.
+     */
     fun sourceMacro(steps: Int) {
         key("Source")
         Thread.sleep(1000)
-        repeat(10) { key("CursorLeft"); Thread.sleep(450) }
+        key("CursorUp"); Thread.sleep(450)    // ensure on the tab row
+        key("CursorDown"); Thread.sleep(450)  // drop into the source tiles
+        repeat(8) { key("CursorLeft"); Thread.sleep(450) }   // far-left tile
         repeat(steps) { key("CursorRight"); Thread.sleep(450) }
         key("Confirm")
     }

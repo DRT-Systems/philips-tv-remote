@@ -61,6 +61,8 @@ class MainActivity : AppCompatActivity() {
     private val cInk = 0xFFE8EBF0.toInt()
     private val cDim = 0xFF9AA3B2.toInt()
     private val cRed = 0xFFD5342B.toInt()
+    private val cAccent = 0xFF3D7DFF.toInt()
+    private val cWheel = 0xFF1E222A.toInt()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -295,7 +297,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun showSources() {
         val v = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(16), dp(8), dp(16), dp(8)) }
-        listOf("Netwerk" to 2, "USB" to 3, "HDMI 1" to 4, "Gameconsole" to 5, "HDMI 3" to 6).forEach { (n, s) ->
+        listOf("Netwerk" to 1, "USB" to 2, "HDMI 1" to 3, "Gameconsole" to 4, "HDMI 3" to 5).forEach { (n, s) ->
             v.addView(btn(n) { act("Src") { it.sourceMacro(s); true } }, lp(MATCH, dp(50), top = 6))
         }
         dialog("Bronnen", v)
@@ -476,7 +478,7 @@ class MainActivity : AppCompatActivity() {
             setOnClickListener { onClick() }
         }
 
-    private fun pillBg(bg: Int) = GradientDrawable().apply { cornerRadius = dp(12).toFloat(); setColor(bg) }
+    private fun pillBg(bg: Int) = GradientDrawable().apply { cornerRadius = dp(16).toFloat(); setColor(bg) }
 
     private fun row(vararg views: View): LinearLayout {
         val l = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
@@ -491,9 +493,13 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun dpad(): View {
-        val size = dp(190)
+        val wheel = dp(236)
+        val holder = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+        }
         val fl = android.widget.FrameLayout(this).apply {
-            layoutParams = LinearLayout.LayoutParams(MATCH, size)
+            background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(cWheel) }
         }
         val grid = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         val rows = listOf(
@@ -505,22 +511,34 @@ class MainActivity : AppCompatActivity() {
             val hr = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
             rr.forEach { cell ->
                 val view: View = when (cell) {
-                    "up" -> btn("▲") { act("Up") { it.key("CursorUp") } }
-                    "down" -> btn("▼") { act("Down") { it.key("CursorDown") } }
-                    "left" -> btn("◀") { act("Left") { it.key("CursorLeft") } }
-                    "right" -> btn("▶") { act("Right") { it.key("CursorRight") } }
-                    "ok" -> round(cPanelHi, "OK", 0).apply {
-                        setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
+                    "up" -> arrow("▲") { act("Up") { it.key("CursorUp") } }
+                    "down" -> arrow("▼") { act("Down") { it.key("CursorDown") } }
+                    "left" -> arrow("◀") { act("Left") { it.key("CursorLeft") } }
+                    "right" -> arrow("▶") { act("Right") { it.key("CursorRight") } }
+                    "ok" -> TextView(this).apply {
+                        text = "OK"; setTextColor(Color.WHITE); gravity = Gravity.CENTER
+                        setTextSize(TypedValue.COMPLEX_UNIT_SP, 17f)
+                        typeface = Typeface.DEFAULT_BOLD
+                        background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(cAccent) }
+                        isClickable = true
                         setOnClickListener { act("OK") { it.key("Confirm") } }
                     }
                     else -> View(this)
                 }
-                hr.addView(view, LinearLayout.LayoutParams(0, dp(58), 1f).also { it.setMargins(dp(6),dp(6),dp(6),dp(6)) })
+                hr.addView(view, LinearLayout.LayoutParams(0, dp(66), 1f).also { it.setMargins(dp(8), dp(8), dp(8), dp(8)) })
             }
             grid.addView(hr)
         }
-        fl.addView(grid, android.widget.FrameLayout.LayoutParams(MATCH, ViewGroup.LayoutParams.WRAP_CONTENT))
-        return fl
+        fl.addView(grid, android.widget.FrameLayout.LayoutParams(wheel, wheel))
+        holder.addView(fl, LinearLayout.LayoutParams(wheel, wheel))
+        return holder
+    }
+
+    private fun arrow(glyph: String, onClick: () -> Unit) = TextView(this).apply {
+        text = glyph; setTextColor(cInk); gravity = Gravity.CENTER
+        setTextSize(TypedValue.COMPLEX_UNIT_SP, 20f)
+        isClickable = true
+        setOnClickListener { onClick() }
     }
 
     private fun centered(v: View, topDp: Int): LinearLayout {
