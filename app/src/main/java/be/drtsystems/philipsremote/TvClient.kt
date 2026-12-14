@@ -89,9 +89,9 @@ class TvClient(@Volatile var ip: String) {
             else -> 1
         }
         key("AmbilightOnOff")                                   // open menu, highlight = current style
-        Thread.sleep(900)
-        repeat(idx) { key("CursorUp"); Thread.sleep(300) }      // step up to Uit (top)
-        Thread.sleep(150)
+        Thread.sleep(1800)                                      // wait for the menu to be ready
+        repeat(idx) { key("CursorUp"); Thread.sleep(550) }      // step up to Uit (top)
+        Thread.sleep(400)
         return key("Confirm")
     }
 
