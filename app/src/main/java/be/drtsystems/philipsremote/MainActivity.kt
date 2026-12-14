@@ -159,8 +159,12 @@ class MainActivity : AppCompatActivity() {
 
     // ---- the remote ----
     private fun buildRemote(c: LinearLayout) {
-        // Power (red circle)
-        val power = round(cRed, "⏻", 64).apply {
+        // Power (red circle with a drawn power icon)
+        val power = android.widget.ImageView(this).apply {
+            setImageResource(R.drawable.ic_power)
+            val pad = dp(16); setPadding(pad, pad, pad, pad)
+            background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(cRed) }
+            isClickable = true
             setOnClickListener { act("Power") { it.key("Standby") } }
             setOnLongClickListener { act("Wake") { it.wake(mac) }; toast("Wake-on-LAN verstuurd"); true }
         }
