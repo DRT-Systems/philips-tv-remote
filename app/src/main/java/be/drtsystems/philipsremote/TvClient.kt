@@ -36,6 +36,23 @@ class TvClient(@Volatile var ip: String) {
         }
     }
 
+    /** Lightweight reachability check: GET /6/system. True when the TV answers. */
+    fun ping(): Boolean {
+        var conn: HttpURLConnection? = null
+        return try {
+            conn = (URL(base() + "system").openConnection() as HttpURLConnection).apply {
+                connectTimeout = 1500
+                readTimeout = 1500
+                requestMethod = "GET"
+            }
+            conn.responseCode in 200..299
+        } catch (e: Exception) {
+            false
+        } finally {
+            conn?.disconnect()
+        }
+    }
+
     fun key(k: String) = post("input/key", "{\"key\":\"$k\"}")
 
     fun ambilightPower(on: Boolean) =

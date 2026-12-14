@@ -36,6 +36,24 @@ class MainActivity : AppCompatActivity() {
 
     private val repo = "DRT-Systems/philips-tv-remote"
 
+    private lateinit var statusDot: TextView
+    private val ui = android.os.Handler(android.os.Looper.getMainLooper())
+    private val poller = object : Runnable {
+        override fun run() {
+            net.execute {
+                val ok = try { tv.ping() } catch (e: Exception) { false }
+                runOnUiThread { setStatus(ok) }
+            }
+            ui.postDelayed(this, 5000)
+        }
+    }
+
+    private fun setStatus(ok: Boolean) {
+        if (!::statusDot.isInitialized) return
+        statusDot.text = if (ok) "● Verbonden" else "● Geen verbinding"
+        statusDot.setTextColor(if (ok) 0xFF3ECF8E.toInt() else 0xFF8B94A3.toInt())
+    }
+
     // palette
     private val cBg = 0xFF15171C.toInt()
     private val cPanel = 0xFF262A32.toInt()
@@ -72,6 +90,20 @@ class MainActivity : AppCompatActivity() {
 
         // Silent update check on launch (only prompts if a newer build exists)
         checkUpdates(false)
+
+        // Live TV connection status
+        ui.post(poller)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        ui.removeCallbacks(poller)
+        ui.post(poller)
+    }
+
+    override fun onPause() {
+        ui.removeCallbacks(poller)
+        super.onPause()
     }
 
     // ---- top bar with overflow menu ----
@@ -96,7 +128,14 @@ class MainActivity : AppCompatActivity() {
             setPadding(dp(14), dp(2), dp(14), dp(2))
             setOnClickListener { showMenu(this) }
         }
+        statusDot = TextView(this).apply {
+            text = "● …"
+            setTextColor(cDim)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+            setPadding(dp(8), 0, dp(8), 0)
+        }
         bar.addView(title)
+        bar.addView(statusDot)
         bar.addView(menu)
         return bar
     }
@@ -379,7 +418,10 @@ class MainActivity : AppCompatActivity() {
     private fun act(tag: String, action: (TvClient) -> Boolean) {
         io.execute {
             val ok = try { action(tv) } catch (e: Exception) { false }
-            if (!ok) runOnUiThread { toast("TV niet bereikbaar") }
+            runOnUiThread {
+                setStatus(ok)
+                if (!ok) toast("TV niet bereikbaar")
+            }
         }
     }
 
@@ -507,7 +549,7 @@ class MainActivity : AppCompatActivity() {
     private fun topLp(top: Int) = LinearLayout.LayoutParams(MATCH, WRAP).also { it.topMargin = dp(top) }
     private fun lp(w: Int, h: Int, top: Int = 0) = LinearLayout.LayoutParams(w, h).also { it.topMargin = dp(top) }
 
-    override fun onDestroy() { io.shutdownNow(); net.shutdownNow(); super.onDestroy() }
+    override fun onDestroy() { ui.removeCallbacks(poller); io.shutdownNow(); net.shutdownNow(); super.onDestroy() }
 
     companion object {
         const val MATCH = ViewGroup.LayoutParams.MATCH_PARENT
