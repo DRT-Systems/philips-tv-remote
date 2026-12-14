@@ -92,7 +92,9 @@ class TvClient(@Volatile var ip: String) {
         Thread.sleep(1800)                                      // wait for the menu to be ready
         repeat(idx) { key("CursorUp"); Thread.sleep(550) }      // step up to Uit (top)
         Thread.sleep(400)
-        return key("Confirm")
+        key("Confirm")                                          // select Uit
+        Thread.sleep(600)
+        return key("Back")                                      // close the style menu
     }
 
     fun ambilightStyle(style: String, menu: String) =
