@@ -167,8 +167,8 @@ fun RemoteApp(prefs: android.content.SharedPreferences, install: (File) -> Unit)
                 }
                 Column(Modifier.weight(1.4f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     AppKey("NETFLIX", Color(0xFFE50914), Color.White, Modifier.fillMaxWidth()) { act(macro = true) { it.appMacro(0); true } }
-                    AppKey("Smart TV", Surface2, Ink, Modifier.fillMaxWidth()) { dialog = "apps" }
-                    AppKey("Rakuten", Surface2, Ink, Modifier.fillMaxWidth()) { act(macro = true) { it.appMacro(3); true } }
+                    AppKey("prime video", Color(0xFF00A8E1), Color.White, Modifier.fillMaxWidth()) { act(macro = true) { it.appMacro(1); true } }
+                    AppKey("PLEX", Color(0xFFE5A00D), Color(0xFF1A1A1A), Modifier.fillMaxWidth()) { act(macro = true) { it.appMacro(2); true } }
                 }
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     IconKey(Icons.Filled.Add, modifier = Modifier.fillMaxWidth()) { act { it.key("ChannelStepUp") } }
