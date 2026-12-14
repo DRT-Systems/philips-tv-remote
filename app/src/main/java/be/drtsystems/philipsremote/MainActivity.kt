@@ -350,7 +350,7 @@ class MainActivity : AppCompatActivity() {
                     instanceFollowRedirects = true
                     connectTimeout = 15000; readTimeout = 30000
                 }
-                conn.inputStream.use { input -> out.outputStream.use { input.copyTo(it) } }
+                conn.inputStream.use { input -> out.outputStream().use { input.copyTo(it) } }
                 conn.disconnect()
                 val uri = FileProvider.getUriForFile(this, "$packageName.fileprovider", out)
                 val intent = Intent(Intent.ACTION_VIEW).apply {
