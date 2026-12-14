@@ -88,11 +88,13 @@ class TvClient(@Volatile var ip: String) {
             style.contains("APP", true) -> 5
             else -> 1
         }
-        key("AmbilightOnOff")                                   // open menu, highlight = current style
-        Thread.sleep(1800)                                      // wait for the menu to be ready
-        repeat(idx) { key("CursorUp"); Thread.sleep(550) }      // step up to Uit (top)
-        Thread.sleep(400)
-        return key("Confirm")                                   // select Uit (menu closes on its own)
+        key("AmbilightOnOff")                                   // open menu (focus starts in the right sub-list)
+        Thread.sleep(1700)
+        key("CursorLeft")                                       // move into the style column (left)
+        Thread.sleep(600)
+        repeat(idx) { key("CursorUp"); Thread.sleep(550) }      // step up to Uit (top of the style column)
+        Thread.sleep(350)
+        return key("Confirm")                                   // select Uit (no sub-list → applies and closes)
     }
 
     fun ambilightStyle(style: String, menu: String) =
